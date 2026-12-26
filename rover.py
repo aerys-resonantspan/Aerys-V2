@@ -38,6 +38,7 @@ BLIND_BACK_CM = 5.0       # backing onto floor nobody has seen: this much at mos
 CREEP_SPEED, CRUISE_SPEED = 80, 120
 GUESS_DRIFT = 0.15        # dead reckoning is wrong by about this fraction of each move
 NEAR_CM = 50.0            # looks taken within this distance count as "from here"
+AGREE_CM = 2.0            # calibrate's forward and back legs must agree within this many cm
 
 
 def _pretend_eyes(jpg):
@@ -314,9 +315,16 @@ class Rover:
             r.refused = "forward needs a distance above 0"
             return self._finish(r)
         if floor_clear_cm is not None:
-            fc = float(floor_clear_cm)
-            if fc <= 0:
-                r.refused = "floor_clear_cm must be positive"
+            try:
+                fc = float(floor_clear_cm)
+                if math.isnan(fc) or math.isinf(fc):
+                    r.refused = "floor_clear_cm must be a valid number (not nan or inf)"
+                    return self._finish(r)
+                if fc <= 0:
+                    r.refused = "floor_clear_cm must be positive"
+                    return self._finish(r)
+            except (ValueError, TypeError):
+                r.refused = "floor_clear_cm must be a valid number"
                 return self._finish(r)
         if not self._check_line(r):
             return self._finish(r)
@@ -466,8 +474,16 @@ class Rover:
         """Measure how far a move really goes, against something the sonar hears 50-150 cm ahead.
         Needs my word that the floor is clear for at least 30 cm."""
         r = Report("calibrate")
-        if float(floor_clear_cm) < 30:
-            r.refused = "I need the floor clear for at least 30 cm ahead to calibrate"
+        # Validate floor_clear_cm early: reject nan, inf, non-numbers
+        try:
+            fc = float(floor_clear_cm)
+            if math.isnan(fc) or math.isinf(fc) or fc < 30:
+                reason = ("not a valid number" if (math.isnan(fc) or math.isinf(fc))
+                         else "less than 30 cm")
+                r.refused = f"I need the floor clear for at least 30 cm ahead to calibrate ({reason})"
+                return self._finish(r)
+        except (ValueError, TypeError):
+            r.refused = "floor_clear_cm must be a valid number"
             return self._finish(r)
         if not self._check_line(r):
             return self._finish(r)
@@ -480,28 +496,62 @@ class Rover:
             if d0 is None or not 50 <= d0 <= 150:
                 r.refused = "I need something solid 50 to 150 cm straight ahead to measure against"
                 return self._finish(r)
-            if not self._roll("forward", 600, CRUISE_SPEED, r):
-                r.refused = "the move didn't report back, so there's nothing to measure"
+            # Two legs of the same timed move: forward, then back over the floor he just crossed.
+            # Every leg is journaled by its timer (the only thing I know he did), whatever the sonar says.
+            ms, speed = 600, CRUISE_SPEED
+            t = ms / 1000
+            guess = t * self.k_cm * speed
+            if not self._roll("forward", ms, speed, r):
+                self._advance(guess, False)
+                self._record("forward", guess, False)
+                r.refused = "the forward leg didn't report back, so there's nothing to measure"
+                r.did = f"tried to drive forward {t:.1f} s at speed {speed}; it never reported back"
+                self._look_ahead_after(r)
                 return self._finish(r)
+            self._advance(guess, True)
+            self.backable_cm += guess
+            self.blind_backup_used = False
+            self._record("forward", guess, True)
+            r.did = f"drove forward {t:.1f} s at speed {speed} (about {guess:.0f} cm by the timer)"
             d1 = self._distance(r)
             if d1 is None:
-                r.unknown.append("the second sonar reading, so nothing learned")
+                r.refused = "the sonar lost what I was measuring against after the forward leg"
+                r.known.append(f"he did drive: about {guess:.0f} cm by the timer")
+                self._look_ahead_after(r)
                 return self._finish(r)
-            moved = d0 - d1
-            # Validate that the sonar reading makes sense. For a 0.6 s move at speed 120,
-            # the car moves roughly 11.5 cm. If sonar says < 5 cm (half that), the obstacle
-            # probably moved. If > 30 cm, the measurement is broken. This catches issue 1.
-            if moved < 5:
-                r.refused = "the sonar says he barely moved; the obstacle may have moved away or the reading is unreliable"
+            fwd = d0 - d1
+            if not 5 <= fwd <= 30:
+                r.refused = (f"the sonar says {fwd} cm for a move that should be about {guess:.0f}; "
+                             "what I measured against may have moved, or the reading is unreliable")
+                r.known.append(f"he did drive: about {guess:.0f} cm by the timer (the sonar's number isn't believable)")
+                self._look_ahead_after(r)
                 return self._finish(r)
-            if moved > 30:
-                r.refused = f"the sonar says he moved {moved} cm in 0.6 s, which is impossibly fast for this car"
+            back_ok = self._roll("back", ms, speed, r)
+            # Back the same timer distance (guess) so both legs are comparable
+            self._advance(-guess, back_ok)
+            self.backable_cm = max(0.0, self.backable_cm - guess)
+            self._record("back", guess, back_ok)
+            r.did += f"; then backed the same {t:.1f} s over the floor he'd just crossed"
+            if not back_ok:
+                r.refused = "the back leg didn't report back, so I can't check the forward measurement"
+                self._look_ahead_after(r)
                 return self._finish(r)
-            self._advance(moved, True)
-            self.backable_cm += moved
-            self.k_cm, self.calibrated = moved / (0.6 * CRUISE_SPEED), True
-            r.did = f"drove 0.6 s at speed {CRUISE_SPEED} and the sonar says he went {moved} cm"
-            r.known.append(f"he goes about {self.k_cm * CRUISE_SPEED:.0f} cm/s at speed {CRUISE_SPEED} on this floor")
+            d2 = self._distance(r)
+            if d2 is None:
+                r.refused = "the sonar lost what I was measuring against after the back leg"
+                self._look_ahead_after(r)
+                return self._finish(r)
+            bak = d2 - d1
+            if abs(fwd - bak) > AGREE_CM:
+                r.refused = (f"forward leg measured {fwd} cm, back leg {bak} cm: they disagree, so what I "
+                             "measured against moved (a slow car and a walking cat look the same in one leg)")
+                r.known.append("he drove both legs and should be about where he started")
+                self._look_ahead_after(r)
+                return self._finish(r)
+            moved = (fwd + bak) / 2
+            self.k_cm, self.calibrated = moved / (t * speed), True
+            r.did += f"; the sonar says {fwd} cm out and {bak} cm back"
+            r.known.append(f"he goes about {self.k_cm * speed:.0f} cm/s at speed {speed} on this floor")
             r.unknown.append("whether it holds on other floors, or when the battery is lower")
             self._look_ahead_after(r)
         except C.LineLost as e:

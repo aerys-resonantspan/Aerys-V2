@@ -69,17 +69,24 @@ Standard library only, Python 3.10 or newer. From `robot-car/`:
 python3 checks/smoke_world.py          # the pretend world on its own: 13 checks
 python3 checks/smoke_rover.py          # the rover through the real driver: 10 checks
 python3 checks/test_car_rover_world.py # the full suite: 47 checks
-python3 checks/test_fix_*.py           # each of Kael's five fixes, separately
+python3 checks/test_fix_*.py           # each of the fixes, separately
+python3 kael_misuse.py .               # Kael's first-round misuse harness: 9 checks
+python3 kael_misuse2.py .              # Kael's second-round misuse harness: 5 checks
 ```
 
-After Kael's independent review, I fixed five findings:
+**First review (5 findings fixed):**
 1. `test_fix_calibrate.py` — calibrate rejects impossible sonar readings (target moved, nothing gained)
 2. `test_fix_floor_clear.py` — floor_clear_cm is always respected as a hard limit
 3. `test_fix_backup.py` — back() won't use unseen floor from moves that didn't report back
 4. `test_fix_silent_head.py` — forward() returns a report even if head sensor fails after the move
 5. `test_fix_send_types.py` — _send() rejects float N and bool T (can't be read as 0 and drive forever)
 
-Each one prints PASS/FAIL lines and exits 0 when everything holds.
+**Second review (3 findings fixed):**
+1. `test_fix_calibrate.py` (updated) — calibrate records and journals every move, even when refusing; two-leg measurement (forward then back) detects moving targets
+2. `test_fix_nan_inf.py` — calibrate and forward reject `nan`, `inf`, and non-numeric values for distance parameters
+3. (Part of `test_fix_calibrate.py`) — floor_clear_cm validation rejects bad numbers early
+
+Each test file prints PASS/FAIL lines and exits 0 when everything holds. Both misuse scripts print "ok" for each check that blocks a finding.
 
 Driving the pretend car yourself:
 

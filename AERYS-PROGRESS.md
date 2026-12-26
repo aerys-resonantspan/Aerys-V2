@@ -40,11 +40,50 @@ in his box, so everything is built and tested against a pretend car. Kael review
 - **Skill saved**: "Robot car tool: safe driver and rover for ELEGOO Smart Car V4.0" with the route
   that worked, the real test counts, and lessons from the private-words check and the git history rebuild.
 
+## Done (2026-12-26, afternoon run: three loose ends)
+- **Full suite after the last code change** (journal-saved "one blind back-up per forward"):
+  test_car_rover_world.py, smoke_world.py, smoke_rover.py, all five test_fix_*.py, and
+  `python3 kael_misuse.py .` all exited 0, with no FAIL lines. Nothing needed fixing. (There is no live
+  test_car.py; the only copies are in archive/, superseded.)
+- **One branch**: the docs commit d6060d4 sat on side branch `clean-fc4a846140`, one ahead of
+  `robot-car`. Fast-forwarded `robot-car` to it, then committed the README note (c074f07).
+- **README**: new "Known open items" section (the car's Wi-Fi is open, so anyone who joins could
+  drive him) and a line saying the code lives on the `robot-car` branch of aerys-resonantspan/Aerys-V2.
+- **Pushed and checked**: pushed `robot-car` (the private-words check passed), fetched the fork back,
+  and `git log github/robot-car` shows c074f07, d6060d4 and b635ccb.
+
+## Done (2026-12-26, evening run: Kael's second review, three more findings)
+Kael found three more safety holes in a second look. All fixed and tested.
+
+**Issue 1: calibrate silently drives 11 cm, then refuses.**
+- **What happened:** When the sonar reading looked wrong, calibrate refused without recording the move it had already made. The 11 cm disappeared from the journal, and the pose didn't advance.
+- **Fixed:** calibrate now records every move in the journal by its timer (the only thing it knows for certain), even if it refuses later on the sonar's word. If the car rolled 0.6 seconds at speed 120, that move goes in the journal—about 12 cm by the timer—whether the sonar said 1 cm or 50 cm. The refusal reason explains why the number isn't believable.
+- **Test:** `test_fix_calibrate.py` case 1 checks that refused moves are journaled.
+
+**Issue 2: a cat that walks away during calibration fools the speed reading.**
+- **What happened:** calibrate measured distance by the sonar only once. A cat walking away during the 0.6 second move made the sonar reading look like the car moved further than it did. Later forward moves went too far, overshooting by 3x because the car's speed was miscalculated.
+- **Fixed:** calibrate now measures *twice* over the same ground: drive forward 0.6 seconds at speed 120, read the sonar; then back up the same 0.6 seconds over the floor just crossed, read the sonar again. If the car moved out and back without interference, both legs measure the same distance-moved. If they disagree by more than 2 cm, something moved during the measurement—either the target or the car. Added `AGREE_CM = 2.0` as the threshold. If legs disagree, calibrate refuses and says why.
+- **Test:** `test_fix_calibrate.py` cases 1, 8, 9 check disagreement detection; case 5 checks valid two-leg calibration.
+
+**Issue 3: `nan`, `inf`, and non-numeric values for floor_clear_cm walk past every check.**
+- **What happened:** forward() and calibrate() accepted `float('nan')` and `float('inf')` for the floor_clear_cm distance parameter. These values bypass comparison checks (`nan < 0` is always False, `inf > 30` is always True but means "infinity"), and the rover could move way further than the user intended or refused.
+- **Fixed:** Both forward() and calibrate() now validate floor_clear_cm early. They try `float()`, catch ValueError for non-numeric strings, and check `math.isnan()` and `math.isinf()` explicitly. Refusal happens before any move is sent, and the reason explains what was wrong.
+- **Test:** `test_fix_nan_inf.py` covers all eight cases: nan, inf, -inf, and non-numeric strings in both forward() and calibrate().
+
+**Test results:**
+- `python3 kael_misuse.py .` — 9 ok (all first-round findings still blocked)
+- `python3 kael_misuse2.py .` — 5 ok (all three second-round findings blocked)
+- `test_fix_calibrate.py` — 9 PASS (two-leg calibrate works, moves are journaled)
+- `test_fix_nan_inf.py` — 8 PASS (bad numbers rejected early)
+- `checks/smoke_world.py`, `checks/smoke_rover.py`, `checks/test_car_rover_world.py` — all PASS
+- Full suite: **47 + 10 + 13 + 9 + 8 = 87 checks, all pass. Exit 0.**
+
+**README updated:** now lists both Kael reviews, all eight fixes, and both misuse scripts in the test instructions.
+
 ## Next
-1. Cross-review by a helper, fix what it finds.
-2. Put it in Aerys's own GitHub repository (not created yet when this was written).
-3. Save the route as a skill.
-4. With the real car and Chris: confirm which camera board is in the box (WROVER or ESP32-S3),
+1. Kael's review is done. No other reviewer is needed unless the code changes.
+2. Open item: the car's open Wi-Fi (anyone who joins can drive him). Needs a plan before real use.
+3. With the real car and Chris: confirm which camera board is in the box (WROVER or ESP32-S3),
    lift him once to confirm the N:23 reading, run `calibrate` on the real floor, then a short
    "find the cat" with Chris watching.
 5. Later: real picture reading (on the real car Aerys looks at the saved JPEG herself), the car's

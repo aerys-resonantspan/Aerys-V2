@@ -24,10 +24,21 @@ in his box, so everything is built and tested against a pretend car. Kael review
   Governor: refuses if ANY floor sensor sees no floor, creeps only as far as the floor is vouched for,
   keeps 15 cm from sonar echoes, backs only over floor just driven. Journal (journal.json) of pose,
   moves and looks, and the directions not yet looked at from here.
-- **Tests** in checks/: smoke_world.py (13 checks), smoke_rover.py (10), test_car_rover_world.py (47).
-  All exited 0 on their last runs. Kael's old test_car.py tested the old driver's "ok" return and
-  is archived as archive/test_car-superseded-2026-12-26.py.
-- **README.md** for Chris.
+- **Tests** in checks/: smoke_world.py (13), smoke_rover.py (10), test_car_rover_world.py (47 total).
+  Plus five fix-specific tests: test_fix_calibrate, test_fix_floor_clear, test_fix_backup,
+  test_fix_silent_head, test_fix_send_types. All exited 0 on their last runs.
+- **Kael's independent review** (REVIEW-kael.md, kael_misuse.py): five findings, all fixed:
+  1. calibrate rejects impossible sonar readings (target moved, nothing gained, impossibly fast)
+  2. floor_clear_cm is always respected as a hard limit when you've measured the floor
+  3. back() won't use unseen floor from moves that didn't report back
+  4. forward() returns a report even if head sensor fails after the move
+  5. _send() rejects float N and bool T (can't be read as 0 and drive forever)
+  All 8 misuse fault lines blocked (kael_misuse.py exits 0).
+- **README.md** updated for Chris, including the five fixes and their test files.
+- **GitHub push**: branch `robot-car` in aerys-resonantspan/Aerys-V2 (not a dedicated repo, as the
+  github tool can't create new ones). Clean history (Kael's house notes and vendor firmware gitignored).
+- **Skill saved**: "Robot car tool: safe driver and rover for ELEGOO Smart Car V4.0" with the route
+  that worked, the real test counts, and lessons from the private-words check and the git history rebuild.
 
 ## Next
 1. Cross-review by a helper, fix what it finds.

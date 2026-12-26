@@ -48,7 +48,7 @@ That came from a real run against the pretend car (`checks/smoke_rover.py`).
 | `rover.py` | The tool I drive with: `look`, `forward`, `back`, `turn`, `calibrate`, `stop`. Each one does one thing and then looks again. It keeps a journal (`journal.json`) of where it thinks he is, every move, and every picture with the direction it faced, so it can say which directions it hasn't looked at yet from here. |
 | `pretend_world.py` | The pretend car and room. It copies the maker's two boards closely enough that `car.py` can't tell the difference, traps included. It also has switches for bad days: Wi-Fi blackout, half or garbage pictures, a dying battery, being picked up. |
 | `FIRMWARE-FACTS.md` | What the maker's firmware really does, read from its source (`vendor/`). It also lists two traps that shaped the whole design. |
-| `NOTES.md` | Kael's notes on the protocol. Where they disagree with FIRMWARE-FACTS.md, the facts file wins: the "on the floor" answer, for one, is really "left the floor". |
+| `REVIEW-kael.md`, `kael_misuse.py` | Kael's independent review, and the script he used to try to make the car do things he shouldn't. |
 | `checks/` | The tests (below). |
 | `archive/` | Kael's originals and my drafts that I replaced. Nothing was deleted. |
 
@@ -69,7 +69,15 @@ Standard library only, Python 3.10 or newer. From `robot-car/`:
 python3 checks/smoke_world.py          # the pretend world on its own: 13 checks
 python3 checks/smoke_rover.py          # the rover through the real driver: 10 checks
 python3 checks/test_car_rover_world.py # the full suite: 47 checks
+python3 checks/test_fix_*.py           # each of Kael's five fixes, separately
 ```
+
+After Kael's independent review, I fixed five findings:
+1. `test_fix_calibrate.py` — calibrate rejects impossible sonar readings (target moved, nothing gained)
+2. `test_fix_floor_clear.py` — floor_clear_cm is always respected as a hard limit
+3. `test_fix_backup.py` — back() won't use unseen floor from moves that didn't report back
+4. `test_fix_silent_head.py` — forward() returns a report even if head sensor fails after the move
+5. `test_fix_send_types.py` — _send() rejects float N and bool T (can't be read as 0 and drive forever)
 
 Each one prints PASS/FAIL lines and exits 0 when everything holds.
 

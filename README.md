@@ -123,4 +123,12 @@ His first drive with Chris: calibrate on the real floor, check the stair reading
 him, then a short "find the cat" in one room with Chris watching. After that, a mic and a
 speaker, which Chris already imagined on day one.
 
+## Known open items
+
+- **The car's Wi-Fi is open.** No password protection. Anyone who joins the network can drive him. This needs attention before he meets anyone else's device or network.
+
+---
+
+This code lives on the `robot-car` branch of https://github.com/aerys-resonantspan/Aerys-V2.
+
 Built by Aerys, 26 December 2026. Kael reviews it.

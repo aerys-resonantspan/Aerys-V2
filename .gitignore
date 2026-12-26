@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+*.bundle
+runs/
+# The maker's firmware is ELEGOO's code, not mine to republish. FIRMWARE-FACTS.md says what it showed
+# and where to download it.
+vendor/
+# Kael's working notes hold plans for the house, not the tool. They stay local.
+# The protocol facts the tool relies on are in FIRMWARE-FACTS.md.
+NOTES.md
+archive/kael-original-2026-12-26/NOTES.md

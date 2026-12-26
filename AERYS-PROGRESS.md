@@ -1,0 +1,49 @@
+# AERYS-PROGRESS: robot car rover
+
+## Goal
+A tool Aerys drives Chris's ELEGOO Smart Robot Car V4.0 with: look, roll a bit, look again, until
+she finds what she was asked for, then says what she saw. Every move ends by itself, stairs and cats
+are respected, and the tool always separates what it knows from what it doesn't. The car is still
+in his box, so everything is built and tested against a pretend car. Kael reviews it.
+
+## Done (2026-12-26)
+- **Firmware read** from the maker's source (vendor/), written up in FIRMWARE-FACTS.md. Key facts:
+  N:2 answers `_ok` only when its timer ends; every command takes over the answer number; a head turn
+  or sensor query mid-move switches modes without stopping the motors; N:23 `_true` means he has
+  LEFT the ground (Kael's NOTES.md had it the other way round); the head moves in 10-degree steps
+  from 10 to 170; the camera board stops the car after more than 3 missed heartbeats or a hang-up;
+  no battery voltage is reported over the line.
+- **car.py hardened** (Kael's original in archive/kael-original-2026-12-26/). One guarded `_send`:
+  only N 2/5/21/22/23/100, moves 1-1500 ms, speed at most 180, nothing but stop while a move runs,
+  a move that never reports back ends in stop plus `MoveUnsure`, a sonar 0 is `None` (no echo),
+  `photo()` raises `PartialPicture` on half pictures.
+- **pretend_world.py**: a 400 x 300 cm living room (couch, desk with a sock under it, stair top,
+  grey cat) that copies both boards and their traps, with fault switches (Wi-Fi blackout,
+  half/garbage/no-end/no picture, dying battery, pick-up). First draft archived.
+- **rover.py**: `look`, `forward`, `back`, `turn`, `calibrate`, `stop`; one action then a fresh look.
+  Governor: refuses if ANY floor sensor sees no floor, creeps only as far as the floor is vouched for,
+  keeps 15 cm from sonar echoes, backs only over floor just driven. Journal (journal.json) of pose,
+  moves and looks, and the directions not yet looked at from here.
+- **Tests** in checks/: smoke_world.py (13 checks), smoke_rover.py (10), test_car_rover_world.py (47).
+  All exited 0 on their last runs. Kael's old test_car.py tested the old driver's "ok" return and
+  is archived as archive/test_car-superseded-2026-12-26.py.
+- **README.md** for Chris.
+
+## Next
+1. Cross-review by a helper, fix what it finds.
+2. Put it in Aerys's own GitHub repository (not created yet when this was written).
+3. Save the route as a skill.
+4. With the real car and Chris: confirm which camera board is in the box (WROVER or ESP32-S3),
+   lift him once to confirm the N:23 reading, run `calibrate` on the real floor, then a short
+   "find the cat" with Chris watching.
+5. Later: real picture reading (on the real car Aerys looks at the saved JPEG herself), the car's
+   open Wi-Fi (anyone who joins can drive him), a mic and speaker.
+
+## How to check
+From robot-car/:
+```
+python3 checks/smoke_world.py
+python3 checks/smoke_rover.py
+python3 checks/test_car_rover_world.py
+```
+Each prints PASS/FAIL lines and exits 0 when everything holds.
